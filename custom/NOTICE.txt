@@ -22,5 +22,7 @@ Changes to the mod
 
 The fork also adds a Windows build, an upstream release workflow, packaging
 scripts, installation notes, a manual test plan and a manual-mode example.
+Revision v8-custom.2 uses UTC archive timestamps, normalised Rust source
+paths and the toolchain's Windows linker. Gameplay is unchanged from .1.
 The upstream README, licences and notices inside the release refer to the
 original project. Follow INSTALLATION.md for this edition.

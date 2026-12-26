@@ -114,7 +114,15 @@ def extract_gallery(assets, work):
     return gallery
 
 
-def build_environment(gallery, target):
+def build_environment(gallery, target, rustc):
+    # rust-src changes the standard library's panic locations. Use the same
+    # virtual source root that the distributed compiler uses without it.
+    sysroot = Path(subprocess.check_output(["rustc", "--print", "sysroot"], cwd=ROOT, text=True).strip())
+    compiler = re.search(r"^commit-hash: ([a-f0-9]{40})$", rustc, re.M)
+    require(compiler, "expected an official Rust compiler with a commit hash")
+    source = sysroot / "lib/rustlib/src/rust/library"
+    linker = sysroot / "lib/rustlib/x86_64-pc-windows-msvc/bin/rust-lld.exe"
+    require(linker.is_file(), "Rust's bundled Windows linker is missing")
     env = os.environ.copy()
     env["PANDAKEA_PHOTOS"] = str(gallery)
     env["CARGO_TARGET_DIR"] = str(target)
@@ -124,6 +132,9 @@ def build_environment(gallery, target):
         f"--remap-path-prefix={env.get('CARGO_HOME', Path.home() / '.cargo')}=/cargo",
         f"--remap-path-prefix={env.get('RUSTUP_HOME', Path.home() / '.rustup')}=/rustup",
         "-Clink-arg=/Brepro",
+        f"--remap-path-prefix={source}=/rustc/{compiler[1]}/library",
+        f"-Clinker={linker}",
+        "-Clinker-flavor=lld-link",
     ])
     return env
 
@@ -195,7 +206,10 @@ def add(archive, name, data):
 
 
 def sources(commit, assets, destination):
-    tracked = subprocess.check_output(["git", "archive", "--format=zip", commit], cwd=ROOT)
+    # ZIP records local time. Give the same commit the same timestamps on
+    # the GitHub runner and on a workstation in another time zone.
+    tracked = subprocess.check_output(["git", "archive", "--format=zip", commit], cwd=ROOT,
+                                      env=dict(os.environ, TZ="UTC"))
     with ZipFile(io.BytesIO(tracked)) as tree, ZipFile(destination, "x") as source:
         for name in files(tree):
             source.writestr(tree.getinfo(name), tree.read(name))
@@ -289,7 +303,7 @@ def build(tag, revision, source, hashes, cache, out):
         gallery = extract_gallery(assets, work)
         print(f"Verified both upstream archives for {tag} at {source}", flush=True)
         passed, ignored = run_tests(gallery, target)
-        env = build_environment(gallery, target / "custom")
+        env = build_environment(gallery, target / "custom", rustc)
         subprocess.run(["cargo", "build", "--locked", "--release", "-p", "phonemod"],
                        cwd=ROOT, env=env, check=True)
         plugin = target / "custom/release/phonemod.dll"

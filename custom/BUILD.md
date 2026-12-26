@@ -14,16 +14,16 @@ git remote add upstream https://github.com/Leering/PandaMart.git
 git config --local remote.pushDefault origin
 git fetch upstream --tags
 rustup toolchain install 1.98.1-x86_64-pc-windows-msvc --profile minimal --component rustfmt,clippy
-python -B -X utf8 scripts/custom_build.py --tag v8 --revision 1
+python -B -X utf8 scripts/custom_build.py --tag v8 --revision 2
 ```
 
-Um eine ausgelieferte Version exakt zu wählen, wechsle vor dem Build mit `git switch --detach v8-custom.1` auf deren Tag. Anschließend führt `git switch custom` zum Entwicklungsbranch zurück. Für spätere Versionen ersetze Tag, Revision und bei Bedarf die Rust-Version.
+Um eine ausgelieferte Version exakt zu wählen, wechsle vor dem Build mit `git switch --detach v8-custom.2` auf deren Tag. Anschließend führt `git switch custom` zum Entwicklungsbranch zurück. Für andere Versionen ersetze Tag, Revision und bei Bedarf die Rust-Version.
 
 Das Skript prüft einen sauberen Git-Arbeitsbaum, die Übereinstimmung von Quellcode und Originalpaket sowie beide Archiv-Prüfsummen. Es gleicht jede Möbel-ID, den Modellnamen und die SHA-256-Prüfsumme mit dem Manifest ab. Die sieben Rust-Pakete laufen mit optimiertem Testprofil, aktiven Testprüfungen, 16 MiB Thread-Stack und zwei Testthreads. Die in v8 ausdrücklich ignorierten Spezialtests bleiben separat. Danach entsteht die ASI aus dem Release-Build von `phonemod`. Der Paketprüfer vergleicht Exporte und Bilddaten, erstellt eine vollständige Dateiliste mit SHA-256 und liest die Archive zur Kontrolle erneut ein.
 
-- Ausgabe unter `dist\v8-custom.1\` mit Installations-ZIP und Prüfsummendatei. Ein existierendes Verzeichnis bleibt erhalten. Wähle zum Wiederholen z. B. `--out dist\repeat`.
+- Ausgabe unter `dist\v8-custom.2\` mit Installations-ZIP und Prüfsummendatei. Ein existierendes Verzeichnis bleibt erhalten. Wähle zum Wiederholen z. B. `--out dist\repeat`.
 - Vorgehaltene ZIPs können mit `--cache <Ordner>` genutzt werden. Die v8-Dateinamen und SHA-256-Werte stehen in `scripts/custom_build.py`. Bei einem fehlerhaften Cache verschiebe die genannte Datei zur Seite und starte neu.
-- Die Windows-Option `/Brepro`, die Ersetzung lokaler Pfade, das Rust-Toolchain-Pinning und `Cargo.lock` stabilisieren den Build. Für einen byteweisen Vergleich verwende dieselben Compiler-, Linker- und SDK-Versionen. Das Runner-Image `windows-2025` erhält regelmäßig Aktualisierungen.
+- Ab v8-custom.2 verwendet die Release-ASI den mit Rust ausgelieferten [LLVM-Linker im Windows-Modus](https://doc.rust-lang.org/rustc/codegen-options/index.html#linker-flavor) und `/Brepro`. Das Skript vereinheitlicht die Pfade der Standardbibliothek unabhängig von der optionalen Komponente `rust-src` und verwendet UTC für die Git-Zeitstempel. Visual Studio Build Tools und das Windows SDK liefern weiter die benötigten Bibliotheken und Prüfwerkzeuge. Vergleiche für denselben Tag die SHA-256-Werte von ZIP und ASI. Das Runner-Image `windows-2025` erhält regelmäßig Aktualisierungen.
 - Das ZIP enthält eine vollständige Standard-INI, eine Beispiel-INI, den Katalog und die Lizenzdateien. `BUILD.json` nennt die beiden Commits, die Paketbasis, die Testzahl und den ASI-Hash. `source.zip` enthält den Quellbaum und die zum Kompilieren benötigte Galerie.
 
 ### Direkter Referenz-Build
@@ -36,16 +36,21 @@ python -B -X utf8 -c "from pathlib import Path; from scripts.pengvin_package imp
 cargo build --locked --release -p phonemod
 ```
 
-Das direkte Upstream-Kommando erzeugt `target\release\phonemod.dll`. Für die Build-Optionen der Custom Edition im entpackten Quellbaum verwende zusätzlich vor dem Cargo-Aufruf die folgenden Einstellungen.
+Das direkte Upstream-Kommando erzeugt `target\release\phonemod.dll`. Für den Nachbau der Custom-ASI ab v8-custom.2 im entpackten Quellbaum mit integrierter Galerie verwendet der folgende Aufruf dieselben Build-Optionen wie der Workflow. Er läuft ohne Git und schreibt nach `target\custom\release\phonemod.dll`.
 
 ```powershell
-$env:CARGO_PROFILE_RELEASE_DEBUG = '0'
-$env:CARGO_ENCODED_RUSTFLAGS = @(
-    "--remap-path-prefix=$((Get-Location).Path)=/pandamart",
-    "--remap-path-prefix=$env:USERPROFILE\.cargo=/cargo",
-    "--remap-path-prefix=$env:USERPROFILE\.rustup=/rustup",
-    '-Clink-arg=/Brepro'
-) -join [char]31
+@'
+from pathlib import Path
+import subprocess, sys
+sys.path.insert(0, "scripts")
+from custom_build import build_environment, verify_gallery
+photos = Path("build-assets/pandakea").resolve()
+verify_gallery(photos)
+rustc = subprocess.check_output(["rustc", "-Vv"], text=True)
+env = build_environment(photos, Path("target/custom").resolve(), rustc)
+subprocess.run(["cargo", "build", "--locked", "--release", "-p", "phonemod"], env=env, check=True)
+'@ | python -B -X utf8 -
+Get-FileHash -Algorithm SHA256 .\target\custom\release\phonemod.dll
 ```
 
 Die DLL wird im Installationspaket als `plugins\phonemod.asi` ausgeliefert. Die Installations- und Spieltests stehen in [INSTALLATION.md](INSTALLATION.md) und [TESTPLAN.md](TESTPLAN.md).
