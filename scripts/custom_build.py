@@ -135,6 +135,9 @@ def build_environment(gallery, target, rustc):
         f"--remap-path-prefix={source}=/rustc/{compiler[1]}/library",
         f"-Clinker={linker}",
         "-Clinker-flavor=lld-link",
+        # rustc also requests a PDB at debug=0 on MSVC. Its identifier
+        # depends on the build path and would change the shipped ASI.
+        "-Clink-arg=/DEBUG:NONE",
     ])
     return env
 
@@ -186,6 +189,7 @@ def verify_binary(plugin, reference, gallery):
             and struct.unpack_from("<H", raw, pe + 22)[0] & 0x2000
             and struct.unpack_from("<H", raw, pe + 24)[0] == 0x20B, "expected a PE32+ x64 DLL")
     require(exports(plugin) == exports(reference), "export mismatch with official ASI")
+    require(b"phonemod.pdb\0" not in raw, "path-dependent debug database reference in release ASI")
     with (gallery / "manifest.csv").open(encoding="utf-8-sig", newline="") as stream:
         images = {row["sha256"].lower() for row in csv.DictReader(stream)}
     images.add(digest(ROOT / "apps/larp/src/pandakea-icon.png"))

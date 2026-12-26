@@ -24,6 +24,7 @@ Das Skript prüft einen sauberen Git-Arbeitsbaum, die Übereinstimmung von Quell
 - Ausgabe unter `dist\v8-custom.2\` mit Installations-ZIP und Prüfsummendatei. Ein existierendes Verzeichnis bleibt erhalten. Wähle zum Wiederholen z. B. `--out dist\repeat`.
 - Vorgehaltene ZIPs können mit `--cache <Ordner>` genutzt werden. Die v8-Dateinamen und SHA-256-Werte stehen in `scripts/custom_build.py`. Bei einem fehlerhaften Cache verschiebe die genannte Datei zur Seite und starte neu.
 - Ab v8-custom.2 verwendet die Release-ASI den mit Rust ausgelieferten [LLVM-Linker im Windows-Modus](https://doc.rust-lang.org/rustc/codegen-options/index.html#linker-flavor) und `/Brepro`. Das Skript vereinheitlicht die Pfade der Standardbibliothek unabhängig von der optionalen Komponente `rust-src` und verwendet UTC für die Git-Zeitstempel. Visual Studio Build Tools und das Windows SDK liefern weiter die benötigten Bibliotheken und Prüfwerkzeuge. Vergleiche für denselben Tag die SHA-256-Werte von ZIP und ASI. Das Runner-Image `windows-2025` erhält regelmäßig Aktualisierungen.
+- Die Release-ASI wird ohne pfadabhängige PDB-Kennung gebaut. Für die Fehlersuche kannst du einen getrennten direkten Cargo-Build mit Debug-Informationen erstellen.
 - Das ZIP enthält eine vollständige Standard-INI, eine Beispiel-INI, den Katalog und die Lizenzdateien. `BUILD.json` nennt die beiden Commits, die Paketbasis, die Testzahl und den ASI-Hash. `source.zip` enthält den Quellbaum und die zum Kompilieren benötigte Galerie.
 
 ### Direkter Referenz-Build
