@@ -441,10 +441,15 @@ pub(crate) fn install() {
                     &[&larp_i18n::money(daily as i64), &crate::business::wait_days_text(days as i64)],
                 )
             };
+            let terms = if crate::business::auto_deposit() {
+                "A {0}. {1} The standard safe holds {2} of earnings. Each full game day pays into BuckMe. Hold Y {3} to collect early.{4}"
+            } else {
+                "A {0}. {1} The standard safe holds {2} of earnings. Collect in person only. Hold Y {3}.{4}"
+            };
             (
                 8,
                 larp_i18n::tr_args(
-                    "A {0}. {1} The standard safe holds {2} of earnings. Each full game day pays into BuckMe. Hold Y {3} to collect early.{4}",
+                    terms,
                     &[
                         &larp_i18n::tr(b.kind),
                         &earnings,

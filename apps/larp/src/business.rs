@@ -3,7 +3,7 @@
 //! places of the world (the title's own map blips there give each its place
 //! and its name text), bought on the phone shop's page after the homes, with
 //! takings that build up with the title's clock (`shopclock`, in-game
-//! seconds since 1970). Full days go to the player's BuckMe. The owner
+//! seconds since 1970). By default full days go to the player's BuckMe. The owner
 //! can still collect waiting takings in person with Y at a storefront.
 //! PandaMart itself pays a dividend to BuckMe and has no collection spot.
 //!
@@ -158,6 +158,11 @@ pub(crate) fn collect_where_word(b: &Business) -> String {
 fn cap_days() -> i64 {
     crate::shopconfig::int(crate::shopconfig::K::TAKINGS_WAIT_DAYS)
 }
+
+pub(crate) fn auto_deposit() -> bool {
+    crate::shopconfig::int(crate::shopconfig::K::AUTO_DEPOSIT) != 0
+}
+
 const DAY: i64 = 86_400;
 
 /// The map blip of an owned business (sprite of the title's "Bank" blips,
@@ -521,6 +526,14 @@ fn takings(s: &State, i: usize, now: i64) -> u32 {
     balance(s, i, now).waiting
 }
 
+/// Filter only new requests. A pending receipt must settle its original
+/// batch even if the player changed the setting before loading the save.
+fn deposit_batch(s: &State, now: i64, auto_deposit: bool) -> [Takings; ACCOUNTS] {
+    std::array::from_fn(|i| {
+        if auto_deposit || i == COMPANY { balance(s, i, now) } else { Takings::default() }
+    })
+}
+
 /// Allocate only the amount the bank confirmed, in catalogue order.
 fn settle(batch: &[Takings], mut credit: u32, last: &mut [i64], unpaid: &mut [u32]) {
     for (i, t) in batch.iter().enumerate() {
@@ -577,7 +590,12 @@ fn booked(s: &mut State, batch: &[Takings], paid: u32, due: u64, clock: i64) {
     settle(batch, paid, &mut s.last, &mut s.unpaid);
     s.shown = None;
     tracing::info!("business: daily deposit {paid} of {due} to BuckMe at {clock}");
-    menu::status_args("Your businesses paid {0} into BuckMe.", &[&larp_i18n::money(i64::from(paid))]);
+    let message = if !auto_deposit() && batch[..N].iter().all(|t| t.due == 0) {
+        "PandaMart paid a dividend of {0} into BuckMe."
+    } else {
+        "Your businesses paid {0} into BuckMe."
+    };
+    menu::status_args(message, &[&larp_i18n::money(i64::from(paid))]);
 }
 
 fn finish_daily(s: &mut State, result: daily::Result, now: u64) {
@@ -635,7 +653,7 @@ pub(crate) unsafe fn deposit_due(image: usize, inventory: u32, all: &[crate::sho
     // Refresh the clock before testing for a pause. The first sample
     // after waking can be the one immediately before an autosave.
     if crate::shopclock::standing() { return None; }
-    let batch: [Takings; ACCOUNTS] = std::array::from_fn(|i| balance(s, i, clock));
+    let batch = deposit_batch(s, clock, auto_deposit());
     let due = batch.iter().map(|t| u64::from(t.due)).sum::<u64>();
     if due == 0 { return None; }
     if now < s.hold_until {
@@ -676,7 +694,12 @@ fn transfer(s: &mut State, i: usize, clock: i64, paid: Option<i64>) -> String {
     }
     crate::shopmap::refresh();
     let b = &BUSINESSES[i];
-    larp_i18n::tr_args("{0} is now yours, {1}. It pays {2} a day into BuckMe. Hold Y {3} to collect early.",
+    let message = if auto_deposit() {
+        "{0} is now yours, {1}. It pays {2} a day into BuckMe. Hold Y {3} to collect early."
+    } else {
+        "{0} is now yours, {1}. It earns {2} a day. Hold Y {3} to collect in person."
+    };
+    larp_i18n::tr_args(message,
         &[&b.listing(), &cost, &larp_i18n::money(i64::from(b.per_day())), &collect_where_word(b)])
 }
 
@@ -1215,6 +1238,10 @@ pub(crate) fn company_live(status: Option<(bool, u32)>) -> menu::Live {
         },
     }
 }
+
+#[cfg(test)]
+#[path = "shopdeposit_tests.rs"]
+mod deposit_tests;
 
 #[cfg(test)]
 mod daily_tests {

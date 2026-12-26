@@ -64,7 +64,11 @@ const BIZ_UPS: [BizUps; super::N] = [
 const SAFE_NAME: &str = "Night safe";
 /// "Your takings wait up to four days instead of two." (shopconfig's days).
 fn safe_text() -> String {
-    format!("Your takings wait up to {} instead of {}.", super::wait_days_text(cap_days_with(B_SAFE)), cfg::word(super::cap_days()))
+    let days = cap_days_with(B_SAFE);
+    if days == super::cap_days() {
+        return larp_i18n::tr_args("The standard safe already holds {0} of takings.", &[&super::wait_days_text(days)]);
+    }
+    format!("Your takings wait up to {} instead of {}.", super::wait_days_text(days), cfg::word(super::cap_days()))
 }
 
 /// An operation's upgrades' prices (bulk supplier, premium product, bigger

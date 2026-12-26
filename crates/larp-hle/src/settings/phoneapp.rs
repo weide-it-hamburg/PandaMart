@@ -356,7 +356,7 @@ fn tab_line(tab: &str) -> Option<&'static str> {
     match tab {
         "Pets" => Some("Cats and dogs for every home. Other pets need an upper or luxury home. Choose a pet, then choose its home."),
         "Homes" => Some("Find the airfield under Garages. Hold Y at the door of a home you own to go in."),
-        "Businesses" => Some("Own a business to open the Drugs tab. BuckMe pays daily. Hold Y at a storefront to collect early, or buy PandaMart itself."),
+        "Businesses" => Some("Own a business to open the Drugs tab. Hold Y on site to collect takings. PandaMart dividends go to BuckMe."),
         "Drugs" => Some("Operations make stock as game time passes. Load it at the door and sell it to a buyer."),
         "Bribes" => Some("Arrangements with the police, paid by the job. Some prices depend on your wanted level or the distance to your map marker."),
         "Guards" => Some("Hire up to three bodyguards for your personal protection."),

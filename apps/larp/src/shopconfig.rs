@@ -964,6 +964,7 @@ tunables! {
     BIZ_SALON_DAY: "businesses" "salon_belle_per_day" 1_600 [0, DAILY] 0 "dollars a day" "Salon Belle partnership takings.";
     BIZ_PANDAMART_PRICE: "businesses" "pandamart_price" 500_000_000 [0, MONEY] 0 "dollars" "Buy PandaMart outright.";
     BIZ_PANDAMART_DAY: "businesses" "pandamart_per_day" 2_500_000 [0, DAILY] 0 "dollars a day" "PandaMart dividend paid into BuckMe.";
+    AUTO_DEPOSIT: "businesses" "auto_deposit" 1 [0, 1] 0 "1 or 0" "1 pays full days of storefront takings into BuckMe. 0 requires collection on site. PandaMart dividends stay automatic.";
     TAKINGS_WAIT_DAYS: "businesses" "takings_wait_days" 2 [1, 30] 0 "in-game days" "The most days of takings a business keeps for you to collect.";
 
     UP_BUMP_1: "business_upgrades" "bump_and_grind_coffee_upgrade_1" 3_400 [0, MONEY] 0 "dollars" "Bump & Grind Coffee: Longer opening hours.";
@@ -1510,6 +1511,17 @@ mod tests {
         let custom = parse("[homes]\nisland_security = 0\nisland_gym = 12500\n");
         assert!(custom.faults.is_empty());
         assert_eq!(prices.map(|k| custom.values[k as usize]), [250_000., 0., 12_500.]);
+    }
+
+    #[test]
+    fn storefront_auto_deposit_is_opt_out_and_independent_of_capacity() {
+        let keys = [K::AUTO_DEPOSIT, K::TAKINGS_WAIT_DAYS, K::BIZ_PANDAMART_DAY];
+        for (setting, enabled, faults) in [("", 1., 0), ("auto_deposit = 1", 1., 0),
+            ("auto_deposit = 0", 0., 0), ("auto_deposit = 2", 1., 1), ("auto_deposit = off", 1., 1)] {
+            let ini = parse(&format!("[businesses]\ntakings_wait_days = 7\n{setting}\n"));
+            assert_eq!(ini.faults.len(), faults);
+            assert_eq!(keys.map(|k| ini.values[k as usize]), [enabled, 7., 2_500_000.]);
+        }
     }
 
     #[test]
