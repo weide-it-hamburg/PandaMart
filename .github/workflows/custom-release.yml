@@ -1,0 +1,123 @@
+name: PandaMart Custom Edition
+
+on:
+  schedule:
+    - cron: '27 5 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify only, create a draft, or publish a tested release
+        type: choice
+        options: [verify, draft, publish]
+        default: verify
+        required: true
+      revision:
+        description: Positive revision within this upstream release
+        type: string
+        default: '1'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pandamart-custom-release
+  cancel-in-progress: false
+
+env:
+  MODE: ${{ github.event_name == 'schedule' && 'auto' || inputs.mode }}
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  prepare:
+    if: github.repository == 'weide-it-hamburg/PandaMart' && github.ref == 'refs/heads/custom'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.merge.outputs.version }}
+      skip: ${{ steps.merge.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Identify the latest stable release and merge locally
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision || '1' }}
+        run: python3 scripts/custom_sync.py prepare --mode "$MODE" --revision "$REVISION" --folder "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.merge.outputs.skip == 'false'
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 3
+      - if: failure()
+        run: echo 'Review the upstream tag, asset hashes and conflicts. Follow custom/BUILD.md and rerun with verify.' >> "$GITHUB_STEP_SUMMARY"
+
+  windows:
+    needs: prepare
+    if: needs.prepare.outputs.skip == 'false'
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - name: Keep source and catalog bytes as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check out the exact proposed commit
+        run: python scripts/custom_sync.py checkout --folder "$env:RUNNER_TEMP/candidate"
+      - name: Install pinned Rust, verify assets, run tests and build x64
+        run: |
+          $channel = python -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml','rb'))['toolchain']['channel'])"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup toolchain install "$channel-x86_64-pc-windows-msvc" --profile minimal --component rustfmt,clippy --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/custom_build.py --plan "$env:RUNNER_TEMP/candidate/plan.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ needs.prepare.outputs.version }}
+          path: dist/${{ needs.prepare.outputs.version }}/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - if: failure()
+        run: Add-Content $env:GITHUB_STEP_SUMMARY 'Inspect the first failing test or build check. Reproduce with custom/BUILD.md. No release was created.'
+
+  release:
+    needs: [prepare, windows]
+    if: github.event_name == 'schedule' || inputs.mode == 'draft' || inputs.mode == 'publish'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.prepare.outputs.version }}
+          path: ${{ runner.temp }}/release
+      - name: Recheck source and ZIP, push the tested commit, verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/custom_sync.py publish --mode "$MODE" --folder "$RUNNER_TEMP/release"
+      - if: failure()
+        run: echo 'Review the remote tag and any draft before retrying. Follow the recovery steps in custom/BUILD.md.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,3 +1,11 @@
+# PandaMart Custom Edition
+
+This fork adds optional on-site collection for storefront earnings. In `plugins/pandamart.ini`, set `auto_deposit = 0` under `[businesses]` and restart the game. The default is `1`. PandaMart dividends remain automatic. Pending deposits retain their original receipts. Use the full Windows package with VISE.
+
+[Installation und Rollback](custom/INSTALLATION.md) · [Spielabnahme](custom/TESTPLAN.md) · [Build und Updates](custom/BUILD.md) · [Changes and licences](custom/NOTICE.txt) · [Custom releases](https://github.com/weide-it-hamburg/PandaMart/releases)
+
+The original runtime documentation follows.
+
 # VODKA
 
 **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**

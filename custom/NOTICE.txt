@@ -1,0 +1,26 @@
+PandaMart Custom Edition
+Modified by weide-it-hamburg on 2026-12-26.
+Based on Leering/PandaMart v8, commit af48aff021f71889ff8535d84545e0e5782e5920.
+The exact upstream and custom commits of each packaged release are in BUILD.json.
+
+The combined work is distributed under GPL-3.0-or-later. See LICENSE in
+the source tree and LICENSE-GPL-3.0.txt in the Windows package. PandaMart's
+own MIT-licensed files retain Leering's copyright and MIT terms. The changes
+to those files and the new storefront tests are also available under MIT.
+See custom/upstream-v8/ for the original MIT and VISE licences and credits.
+The package includes the applicable upstream NOTICE.txt, licence texts and
+third-party notices in licenses/. Source and build inputs are in source.zip.
+
+Changes to the mod
+
+* apps/larp/src/business.rs selects storefronts for new automatic requests
+  according to the INI setting. It keeps existing receipts and dividends.
+* apps/larp/src/shopconfig.rs and apps/larp/pandamart.ini define the switch.
+* apps/larp/src/shopphone.rs, apps/larp/src/shopupgrades.rs, the phone app
+  in crates/larp-hle and all 13 catalogs explain collection and capacity.
+* apps/larp/src/shopdeposit_tests.rs and configuration tests cover the change.
+
+The fork also adds a Windows build, an upstream release workflow, packaging
+scripts, installation notes, a manual test plan and a manual-mode example.
+The upstream README, licences and notices inside the release refer to the
+original project. Follow INSTALLATION.md for this edition.
